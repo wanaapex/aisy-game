@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Catch the Minecraft Characters - Aisy’s Family</title>
+<meta name="claude:search" content="A simple Minecraft-style arcade game. Move the Minecart left and right to catch falling characters like Steve, Creeper, Mickey, JJ and diamond. Has a pause button, saved high score and history, and a celebration when you beat your record. Family photos can be uploaded as bonus characters. Similar to catch-the-falling-objects games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:'Silkscreen',system-ui,Arial,sans-serif;background:#1f2a3d}
+button,input{font-family:inherit}
+#screen{font-family:system-ui,Arial,sans-serif}
+#game{position:relative;width:100%;max-width:480px;margin:0 auto;height:100dvh;overflow:hidden;box-shadow:0 0 40px #0009}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;pointer-events:none}
+.panel{background:#c6c6c6;border:4px solid #555;border-top-color:#fff;border-left-color:#e5e5e5;padding:7px 12px;box-shadow:0 5px #333;color:#222;font-weight:900;text-shadow:0 1px #fff}
+#score{font-size:25px;color:#08783e}
+#level{font-size:13px}
+#livesPanel{font-size:14px;white-space:nowrap}
+#lives{font-size:20px;color:#c62828}
+#sound{pointer-events:auto;border:0;padding:10px 13px;background:#999;border:4px solid #555;border-top-color:#eee;border-left-color:#ddd;font-size:20px}
+.controls{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.controls button{pointer-events:auto;width:100px;height:70px;background:#999;border:5px solid #555;border-top-color:#eee;border-left-color:#ddd;box-shadow:0 5px #333;font-size:24px;font-weight:900;color:#222}
+.overlay{position:absolute;inset:0;z-index:20;background:#0008;display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:auto}
+.dialog{position:relative;z-index:21;pointer-events:auto;width:min(420px,100%);max-height:94%;overflow-y:auto;background:#c6c6c6;border:6px solid #555;border-top-color:#fff;border-left-color:#eee;box-shadow:0 12px 28px #0008;text-align:center;padding:22px 18px;color:#222}
+h1{font-size:clamp(20px,6vw,30px);line-height:1.25;margin:8px 0}
+.dialog p{font-weight:650;line-height:1.5}
+.primary{position:relative;z-index:22;pointer-events:auto;touch-action:manipulation;width:100%;padding:15px;background:#38a34b;border:5px solid #17652a;border-top-color:#8bd58c;border-left-color:#64bf70;color:white;font-weight:1000;font-size:18px;box-shadow:0 6px #174b20}
+.hidden{display:none!important}
+.uploads{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0}
+.upload-btn{display:block;width:100%;padding:11px;background:#e6e6e6;border:3px solid #555;border-top-color:#fff;border-left-color:#eee;color:#222;font-weight:850;font-size:14px}
+.upload-status{font-size:12px;color:#17652a;font-weight:800;margin:2px 0}
+.tip{font-size:12px;color:#444}
+</style>
+</head>
+<body>
+<div id="game">
+ <canvas id="c"></canvas>
+ <div class="hud">
+  <div class="panel">⭐ SCORE<br><span id="score">0</span></div>
+  <div class="panel" id="level">LEVEL 1</div>
+  <div class="panel" id="livesPanel">❤️ LIVES<br><span id="lives">10</span></div>
+  <button id="sound" aria-label="Sound">🔊</button>
+ </div>
+ <div class="controls">
+  <button id="left">◀<br><small>LEFT</small></button>
+  <button id="pause" aria-label="Pause">⏸️<br><small>PAUSE</small></button>
+  <button id="right">▶<br><small>RIGHT</small></button>
+ </div>
+ <div class="overlay" id="screen">
+  <div class="dialog">
+   <div style="font-size:48px">🟩🟦🩷</div>
+   <h1>CATCH THE CHARACTERS<br><span style="color:#168447">AISY’S MINECRAFT!</span></h1>
+   <p>Catch the falling characters in your Minecart. Find Aisy, Daddy and Mommy to score 5 points!</p>
+   <p>⭐ Family +5 &nbsp; 💎 Diamond +3<br>🧨 TNT / 🍌 Banana Kid +2 &nbsp; 🐮 Other characters +1</p><p>🏆 HIGH SCORE: <strong id="menuBest">0</strong></p>
+   <button class="primary" id="start" type="button">▶ START GAME!</button><button class="upload-btn" id="histBtn" type="button" style="margin-top:10px">📜 SCORE HISTORY</button>
+   <div class="uploads">
+    <p style="margin:8px 0 0;font-weight:900">📸 UPLOAD FAMILY PHOTOS</p>
+    <label class="upload-btn" for="uploadAisy">🧒 CHOOSE AISY’S PHOTO</label>
+    <input id="uploadAisy" type="file" accept="image/*" hidden>
+    <label class="upload-btn" for="uploadDaddy">👨 CHOOSE DADDY’S PHOTO</label>
+    <input id="uploadDaddy" type="file" accept="image/*" hidden>
+    <label class="upload-btn" for="uploadMommy">👩 CHOOSE MOMMY’S PHOTO</label>
+    <input id="uploadMommy" type="file" accept="image/*" hidden>
+    <div class="upload-status" id="uploadStatus" aria-live="polite">Your photos will appear as characters in the game.</div>
+   </div>
+   <p class="tip">Phone: use the buttons or drag the Minecart.<br>PC: use the ← → keys (or A / D). Press Space to pause.</p>
+  </div>
+ </div>
+ <div class="overlay hidden" id="gameOverScreen">
+  <div class="dialog">
+   <div style="font-size:48px">💔</div>
+   <h1 style="color:#b42318">GAME OVER!</h1>
+   <p>Oh no! Aisy ran out of lives.</p>
+   <p>⭐ FINAL SCORE<br><strong id="finalScore" style="font-size:34px;color:#168447">0</strong></p><p id="recordMsg" style="margin-top:0"></p>
+   <button class="primary" id="restart" type="button">🔄 PLAY AGAIN</button><button class="upload-btn" id="histBtn2" type="button" style="margin-top:10px">📜 SCORE HISTORY</button>
+  </div>
+ </div>
+<div class="overlay hidden" id="pauseScreen"><div class="dialog"><div style="font-size:48px">⏸️</div><h1>PAUSE</h1><p>Take a breather! Tap Resume or press Space.</p><button class="primary" id="resume" type="button">▶ RESUME</button><button class="upload-btn" id="quitBtn" type="button" style="margin-top:10px">🏠 QUIT TO MENU</button></div></div>
+<div class="overlay hidden" id="historyScreen" style="z-index:30"><div class="dialog"><div style="font-size:40px">📜</div><h1>SCORE HISTORY</h1><p>🏆 High score: <strong id="histBest">0</strong><br>🎮 Recent games saved: <strong id="histCount">0</strong></p><div id="histList" style="text-align:left;font-weight:700;font-size:14px"></div><button class="primary" id="histClose" type="button" style="margin-top:12px">CLOSE</button><button class="upload-btn" id="histClear" type="button" style="margin-top:10px">🗑️ DELETE HISTORY</button></div></div>
+</div>
+<script>
+(() => {
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),levelEl=document.getElementById('level'),livesEl=document.getElementById('lives');
+const screen=document.getElementById('screen'),startBtn=document.getElementById('start');
+const gameOverScreen=document.getElementById('gameOverScreen'),restartBtn=document.getElementById('restart'),finalScoreEl=document.getElementById('finalScore');
+const soundBtn=document.getElementById('sound');
+const KEY='aisyCatchHistory';let history=[],best=0;
+function loadStore(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');history=Array.isArray(d.history)?d.history:[];best=+d.best||0}catch(e){}}
+function saveStore(){try{localStorage.setItem(KEY,JSON.stringify({history,best}))}catch(e){}}
+let W=0,H=0,dpr=1,score=0,lives=10,playing=false,muted=false,last=0,paused=false,recBeaten=false,spawn=0,items=[],particles=[],texts=[],time=0;
+const familyImages={aisy:null,daddy:null,mommy:null};
+const cart={x:0,y:0,w:112,h:55,speed:460};
+const keys={left:false,right:false};
+const kinds=[
+ {id:'aisy',name:'AISY',pts:5,color:'#10b981',weight:9},
+ {id:'daddy',name:'DADDY',pts:5,color:'#06b6d4',weight:8},
+ {id:'mommy',name:'MOMMY',pts:5,color:'#ec4899',weight:8},
+ {id:'steve',name:'STEVE',pts:1,color:'#38bdf8',weight:12},
+ {id:'creeper',name:'CREEPER',pts:1,color:'#4ade80',weight:12},
+ {id:'cow',name:'JJ',pts:1,color:'#fdba74',weight:12},
+ {id:'sheep',name:'MICKEY',pts:1,color:'#86efac',weight:10},
+ {id:'tnt',name:'TNT',pts:2,color:'#ef4444',weight:7},
+ {id:'apple',name:'BANANA KID',pts:2,color:'#facc15',weight:7},
+ {id:'diamond',name:'DIAMOND',pts:3,color:'#22d3ee',weight:6}
+];
+function resize(){
+ const gm=document.getElementById('game');W=gm.clientWidth;H=gm.clientHeight;dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ cart.w=Math.max(94,Math.min(126,Math.min(W,H)*.26));cart.h=cart.w*.52;
+ cart.y=H-115;cart.x=Math.max(cart.w/2,Math.min(W-cart.w/2,cart.x||W/2));
+}
+addEventListener('resize',resize);resize();
+function choose(){
+ let total=kinds.reduce((a,k)=>a+k.weight,0),r=Math.random()*total;
+ for(const k of kinds){r-=k.weight;if(r<=0)return k}
+ return kinds[0];
+}
+function spawnItem(){
+ const kind=choose(),size=kind.pts===5?62:54;
+ items.push({kind,x:30+Math.random()*(W-60),y:-size,size,
+ speed:Math.min(330,145+score*1.5)+Math.random()*35,phase:Math.random()*6});
+}
+function beep(freq=600,duration=.1){
+ if(muted)return;
+ try{const AC=window.AudioContext||window.webkitAudioContext;const ac=beep.ac||(beep.ac=new AC());
+ const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=freq;
+ g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);
+ o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+duration)}catch(e){}
+}
+function burst(x,y,color){
+ for(let i=0;i<12;i++)particles.push({x,y,vx:(Math.random()-.5)*220,vy:(Math.random()-.8)*220,life:.65,color});
+}
+function floatText(x,y,text,color){
+ texts.push({x,y,text,color,life:1});
+}
+function update(dt){
+ time+=dt;
+ for(let i=confetti.length-1;i>=0;i--){const c=confetti[i];c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=520*dt;c.life-=dt;if(c.life<=0)confetti.splice(i,1)}
+ if(keys.left)cart.x-=cart.speed*dt;
+ if(keys.right)cart.x+=cart.speed*dt;
+ cart.x=Math.max(cart.w/2,Math.min(W-cart.w/2,cart.x));
+ if(!playing||paused)return;
+ spawn-=dt;if(spawn<=0){spawnItem();spawn=Math.max(.62,1.2-score*.003)}
+ for(let i=items.length-1;i>=0;i--){
+  const a=items[i];a.y+=a.speed*dt;a.phase+=dt*3;a.x+=Math.sin(a.phase)*22*dt;
+  if(Math.abs(a.x-cart.x)<cart.w*.55+a.size*.25 && a.y+a.size*.35>cart.y-cart.h*.45 && a.y-a.size*.35<cart.y+cart.h*.25){
+   score+=a.kind.pts;scoreEl.textContent=score;levelEl.textContent='LEVEL '+(Math.floor(score/10)+1);if(!recBeaten&&best>0&&score>best){recBeaten=true;celebrate();floatText(W/2,H*.35,'🎉 NEW RECORD! 🎉','#facc15')}
+   floatText(a.x,cart.y-55,a.kind.name+' +'+a.kind.pts,a.kind.color);burst(a.x,a.y,a.kind.color);
+   beep(a.kind.pts>=3?1000:700,.13);items.splice(i,1);continue;
+  }
+  if(a.y>H-78){
+   items.splice(i,1);lives=Math.max(0,lives-1);livesEl.textContent=lives;
+   floatText(Math.max(70,Math.min(W-70,a.x)),H-145,'MISSED! -1 LIFE','#dc2626');beep(190,.18);
+   if(lives<=0){endGame();break;}
+  }
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+ for(let i=texts.length-1;i>=0;i--){let t=texts[i];t.y-=45*dt;t.life-=dt;if(t.life<=0)texts.splice(i,1)}
+}
+function drawWorld(){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#68a0ff');g.addColorStop(1,'#c4dcff');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#fff2a8';ctx.fillRect(W-82,75,48,48);
+ ctx.fillStyle='#fff';for(let i=0;i<4;i++){let x=((i*170+time*12)%(W+130))-60,y=90+(i%2)*55;ctx.fillRect(x,y,95,22);ctx.fillRect(x+18,y-13,58,14)}
+ const gy=H-72;ctx.fillStyle='#805b3d';ctx.fillRect(0,gy,W,H-gy);
+ ctx.fillStyle='#5b9e39';ctx.fillRect(0,gy,W,16);ctx.fillStyle='#83c94b';ctx.fillRect(0,gy,W,5);
+ for(let x=0;x<W;x+=28){ctx.fillStyle='#704d33';ctx.fillRect(x+5,gy+25,8,7);ctx.fillStyle='#a07853';ctx.fillRect(x+17,gy+43,6,6)}
+}
+const sprites={
+ steve:{grid:['hhhhhhhh','hhhhhhhh','hffffffh','fwuffuwf','ffffffff','fhhhhhhf','ffccccff','ffccccff','.pppppp.','.pp..pp.','.gg..gg.'],colors:{h:'#4a3220',f:'#c58c63',w:'#ffffff',u:'#4b3bb0',c:'#00a8a8',p:'#3b3fa0',g:'#6b6b6b'}},
+ creeper:{grid:['gGggglgg','glgggGgg','gxxggxxg','gxxggxxg','gggxxggg','ggxxxxgg','ggxxxxgg','gGxggxlg'],colors:{g:'#5fae45',G:'#4a8f35',l:'#7bc85c',x:'#0e1a0e'}},
+ cow:{grid:['hhhhhhhh','hhhhhhhh','hffffffh','fwkffkwf','ffffffff','fffmmfff','gggggggg','gggggggg','.pppppp.','.pp..pp.','.ss..ss.'],colors:{h:'#7a5230',f:'#e8b890',w:'#ffffff',k:'#222222',m:'#b0605a',g:'#f97316',p:'#334155',s:'#444444'}},
+ sheep:{grid:['hhhhhhhh','hhhhhhhh','hffffffh','fwkffkwf','ffffffff','fffmmfff','gggggggg','gggggggg','.pppppp.','.pp..pp.','.ss..ss.'],colors:{h:'#3b2a1c',f:'#e0ac80',w:'#ffffff',k:'#222222',m:'#a05a4a',g:'#3fae49',p:'#2c3e8f',s:'#444444'}},
+ tnt:{grid:['rrrrrrrrrrrr','rrrrrrrrrrrr','wwwwwwwwwwww','wkkkwkwkwkkk','wwkwwkkkwwkw','wwkwwkwkwwkw','wwwwwwwwwwww','rrrrrrrrrrrr','rrrrrrrrrrrr'],colors:{r:'#c8321e',w:'#e9e2d0',k:'#2a2a2a'}},
+ apple:{grid:['...tt...','yyyyyyyy','yyyyyyyy','ywkyykwy','yyyyyyyy','yyymmyyy','yyccccyy','yyccccyy','.pppppp.','.pp..pp.','.bb..bb.'],colors:{t:'#6b4f1d',y:'#fde047',c:'#eab308',w:'#ffffff',k:'#222222',m:'#92400e',p:'#1e3a8a',b:'#444444'}},
+ diamond:{grid:['...cc...','..cccc..','.cccccc.','cccccccc','cccccccc','.cccccc.','..cccc..','...cc...'],colors:{c:'#42d9e8'}},
+ aisy:{grid:['..hhhh..','..hhhh..','..ffff..','..feff..','..ffff..','..bbbb..','.bbbbbb.','..bbbb..','..dddd..','..dddd..','..ss.ss.','..ss.ss.'],colors:{h:'#6b4327',f:'#e6b184',e:'#252525',b:'#eab308',d:'#2563eb',s:'#333333'}},
+ daddy:{grid:['..hhhh..','.hhhhhh.','..ffff..','..feff..','..ffff..','..bbbb..','.bbbbbb.','.bbbbbb.','..dddd..','..dddd..','..ss.ss.','..ss.ss.'],colors:{h:'#35271e',f:'#d59a70',e:'#252525',b:'#2563eb',d:'#263f83',s:'#333333'}},
+ mommy:{grid:['..hhhh..','.hhhhhh.','.hhhhhh.','..ffff..','..feff..','..ffff..','..pppp..','.pppppp.','..pppp..','..dddd..','..ss.ss.','..ss.ss.'],colors:{h:'#4b2d23',f:'#e5b18b',e:'#252525',p:'#db6c9a',d:'#653c8e',s:'#333333'}}
+};
+function drawPixelSprite(id,x,y,size){
+ const sprite=sprites[id];if(!sprite)return;
+ const rows=sprite.grid,cols=Math.max(...rows.map(r=>r.length)),cell=size/Math.max(cols,rows.length);
+ const height=rows.length*cell,top=-height/2,left=-(cols*cell)/2;
+ rows.forEach((row,ry)=>{for(let cx=0;cx<row.length;cx++){
+  const key=row[cx];if(key==='.'||!sprite.colors[key])continue;
+  ctx.fillStyle=sprite.colors[key];ctx.fillRect(left+cx*cell,top+ry*cell,cell+.35,cell+.35);
+ }});
+}
+function drawItem(a){
+ const s=a.size,x=a.x,y=a.y,k=a.kind;
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#1c1917';ctx.fillRect(-s/2-3,-s/2-3,s+6,s+6);
+ ctx.fillStyle=k.color;ctx.fillRect(-s/2,-s/2,s,s);
+ const familyImage=familyImages[k.id];
+ if(familyImage){
+  ctx.save();ctx.beginPath();ctx.rect(-s/2+3,-s/2+3,s-6,s-6);ctx.clip();
+  const side=Math.min(familyImage.width,familyImage.height),sx=(familyImage.width-side)/2,sy=(familyImage.height-side)/2;
+  ctx.drawImage(familyImage,sx,sy,side,side,-s/2+3,-s/2+3,s-6,s-6);ctx.restore();
+ }else{
+  drawPixelSprite(k.id,-s/2,-s/2,s);
+ }
+ ctx.fillStyle='rgba(255,255,255,.28)';ctx.fillRect(-s/2,-s/2,s,5);ctx.fillRect(-s/2,-s/2,5,s);
+ ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(s/2-5,-s/2,5,s);ctx.fillRect(-s/2,s/2-5,s,5);
+ ctx.fillStyle='#172033';ctx.fillRect(-s*.48,s/2+2,s*.96,14);
+ ctx.fillStyle='#fff';ctx.font='bold 8px "Silkscreen",system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(k.name,0,s/2+9,s*.92);
+ ctx.restore();
+}
+function drawCart(){
+ const x=cart.x,y=cart.y,w=cart.w,h=cart.h;
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#242424';ctx.fillRect(-w*.52,-h*.45,w*1.04,h*.85);
+ ctx.fillStyle='#858585';ctx.fillRect(-w*.5,-h*.38,w,h*.68);
+ ctx.fillStyle='#c9c9c9';ctx.fillRect(-w*.5,-h*.38,w,7);ctx.fillRect(-w*.5,-h*.38,7,h*.68);
+ ctx.fillStyle='#494949';ctx.fillRect(-w*.36,-h*.08,w*.72,h*.3);
+ for(const wx of [-w*.3,w*.3]){ctx.fillStyle='#171717';ctx.fillRect(wx-9,h*.25,18,17);ctx.fillStyle='#aaa';ctx.fillRect(wx-4,h*.3,8,8)}
+ ctx.restore();
+}
+function draw(){
+ drawWorld();items.forEach(drawItem);drawCart();drawConfetti();
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/.65);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,6,6)});ctx.globalAlpha=1;
+ texts.forEach(t=>{ctx.globalAlpha=Math.max(0,t.life);ctx.font='700 20px "Silkscreen",system-ui';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#222';ctx.strokeText(t.text,t.x,t.y);ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y)});ctx.globalAlpha=1;
+}
+function loop(ts){const dt=Math.min((ts-last)/1000||0,.04);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+function start(){if(playing)return;score=0;lives=10;scoreEl.textContent='0';livesEl.textContent='10';levelEl.textContent='LEVEL 1';items=[];particles=[];texts=[];spawn=.4;cart.x=W/2;playing=true;paused=false;recBeaten=false;screen.classList.add('hidden');gameOverScreen.classList.add('hidden');document.getElementById('pauseScreen').classList.add('hidden');beep(880,.15)}
+function endGame(){playing=false;paused=false;keys.left=false;keys.right=false;finalScoreEl.textContent=score;
+ const isNew=score>best&&score>0;if(isNew)best=score;
+ history.unshift({s:score,t:Date.now()});history=history.slice(0,20);saveStore();
+ document.getElementById('recordMsg').innerHTML=isNew?'🎉 NEW HIGH SCORE!':'🏆 High score: <strong>'+best+'</strong>';
+ document.getElementById('menuBest').textContent=best;
+ document.getElementById('pauseScreen').classList.add('hidden');gameOverScreen.classList.remove('hidden');}
+startBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();start()});
+restartBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();start()});
+['aisy','daddy','mommy'].forEach(id=>{
+ const input=document.getElementById('upload'+id.charAt(0).toUpperCase()+id.slice(1));
+ input.addEventListener('change',()=>{
+  const file=input.files&&input.files[0];if(!file)return;
+  if(!file.type.startsWith('image/')){document.getElementById('uploadStatus').textContent='Please choose an image file.';return;}
+  const img=new Image(),fr=new FileReader();
+  img.onload=()=>{familyImages[id]=img;document.getElementById('uploadStatus').textContent=id.toUpperCase()+' photo added!'};
+  img.onerror=()=>{document.getElementById('uploadStatus').textContent='Could not open that image. Try another one.'};
+  fr.onload=()=>{img.src=fr.result};fr.onerror=img.onerror;fr.readAsDataURL(file);input.value='';
+ });
+});
+soundBtn.addEventListener('click',()=>{muted=!muted;soundBtn.textContent=muted?'🔇':'🔊';if(!muted)beep()});
+function hold(btn,dir){
+ const down=e=>{e.preventDefault();keys[dir]=true;};
+ const up=e=>{e.preventDefault();keys[dir]=false;};
+ btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
+}
+hold(document.getElementById('left'),'left');hold(document.getElementById('right'),'right');
+addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true});
+addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false});
+let dragging=false;
+canvas.addEventListener('pointerdown',e=>{if(!playing)return;dragging=true;cart.x=e.clientX-canvas.getBoundingClientRect().left});
+canvas.addEventListener('pointermove',e=>{if(dragging&&playing)cart.x=e.clientX-canvas.getBoundingClientRect().left});
+addEventListener('pointerup',()=>dragging=false);
+const CE=['🎉','🥳','🎊','🏆','👏','✨','🎈','⭐'];let confetti=[];
+function fanfare(){[523,659,784,1047,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,.16),i*110))}
+function celebrate(){fanfare();for(let i=0;i<46;i++)confetti.push({x:Math.random()*W,y:H+20+Math.random()*80,vx:(Math.random()-.5)*140,vy:-(320+Math.random()*420),e:CE[i%CE.length],s:22+Math.random()*20,life:2.6})}
+function drawConfetti(){ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';confetti.forEach(c=>{ctx.globalAlpha=Math.min(1,c.life);ctx.font=Math.round(c.s)+'px system-ui';ctx.fillText(c.e,c.x,c.y)});ctx.restore()}
+const pauseScreen=document.getElementById('pauseScreen'),historyScreen=document.getElementById('historyScreen'),pauseBtn=document.getElementById('pause');
+function setPause(v){if(!playing||v===paused)return;paused=v;keys.left=false;keys.right=false;dragging=false;pauseScreen.classList.toggle('hidden',!v);if(document.activeElement)document.activeElement.blur()}
+pauseBtn.addEventListener('click',()=>setPause(!paused));
+document.getElementById('resume').addEventListener('click',()=>setPause(false));
+document.getElementById('quitBtn').addEventListener('click',()=>{playing=false;paused=false;items=[];pauseScreen.classList.add('hidden');screen.classList.remove('hidden')});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='p'||e.key==='P'||e.key==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused)}});addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true)});
+function fmt(t){const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+function showHistory(){document.getElementById('histBest').textContent=best;document.getElementById('histCount').textContent=history.length;
+ const L=document.getElementById('histList');L.innerHTML=history.length?history.map((h,i)=>'<div style="display:flex;justify-content:space-between;padding:5px 2px;border-bottom:2px solid #999"><span>'+(i+1)+'. '+fmt(h.t)+'</span><span>'+(h.s===best?'🏆 ':'')+h.s+' pts</span></div>').join(''):'<p style="text-align:center">No history yet. Let’s play!</p>';
+ historyScreen.classList.remove('hidden')}
+let clr=false;const hc=document.getElementById('histClear');
+hc.addEventListener('click',()=>{if(!clr){clr=true;hc.textContent='⚠️ TAP AGAIN TO DELETE';return}history=[];best=0;saveStore();clr=false;hc.textContent='🗑️ DELETE HISTORY';document.getElementById('menuBest').textContent=0;showHistory()});
+document.getElementById('histClose').addEventListener('click',()=>{clr=false;hc.textContent='🗑️ DELETE HISTORY';historyScreen.classList.add('hidden')});
+document.getElementById('histBtn').addEventListener('click',showHistory);
+document.getElementById('histBtn2').addEventListener('click',showHistory);
+try{document.fonts.load('700 20px "Silkscreen"')}catch(e){}
+loadStore();document.getElementById('menuBest').textContent=best;
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
